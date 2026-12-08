@@ -119,14 +119,8 @@ func onPush(l string) {
 		notify(m)
 		return
 	}
-
-	m, err= sudoRun(client, "nix flake update --flake /etc/nixos")
-	if err != nil {
-		notify(m)
-		return
-	}
-
-	sudoRun(client, "nixos-rebuild switch --flake /etc/nixos#" + l)
+	
+	m ,err = sudoRun(client, "nixos-rebuild switch --flake /etc/nixos#" + l)
 	if err != nil {
 		notify(m)
 		return
