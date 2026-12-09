@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/joho/godotenv"
 	"golang.org/x/crypto/ssh"
+	flag "github.com/spf13/pflag"
 )
 
 type Event struct {
@@ -89,8 +91,6 @@ func onPush(l string) {
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
 	}
 
-	fmt.Println(l)
-
 	client, err := ssh.Dial("tcp", l +":22", config)
 	if err != nil {
 		notify("error dialing ssh connection")
@@ -158,6 +158,9 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var g Event
+	err = json.NewDecoder(r.Body).Decode(&g)
+
 	e := r.Header.Get("X-GitHub-Event")
 
 	if e == "ping" {
@@ -168,6 +171,7 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 	} else if e == "push" {
 
 		fmt.Println("got git push notification")
+		fmt.Println(g)
 		
 		l := []string{"torment-node", "nix-node"}
 		for i := range(l) {
@@ -180,14 +184,14 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	err := godotenv.Load()
+	c := flag.String("config", ".env", "location of evironment file")
+
+	err := godotenv.Load(*c)
 	if err != nil {
 		panic(err)
 	}
 
 	http.HandleFunc("/", hookHandle)
-
-	fmt.Println("sever up")
 
 	log.Fatal(http.ListenAndServe(":"+string(os.Getenv("PORT")), nil))
 }
