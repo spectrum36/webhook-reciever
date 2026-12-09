@@ -187,8 +187,6 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 		} else if g.Repo.Name == "spectrum36/webhook-reciever" {
 			update()
 		}
-	
-		w.WriteHeader(http.StatusAccepted)
 	} else {
 		w.WriteHeader(http.StatusOK)
 	}
