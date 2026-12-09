@@ -41,6 +41,7 @@ func notify(m string) {
 
 func update() {
 	exec.Command("cd /var/lib/gitHook")
+	exec.Command("touch balls")
 	
 	_, err := os.Stat("/var/lib/gitHook/webhook-reciever")
 	if errors.Is(err, os.ErrNotExist) {
