@@ -40,13 +40,10 @@ func notify(m string) {
 }
 
 func update() {
-	cmd := exec.Command("cd", "/var/lib/gitHook")
-	
-	out, err := cmd.Output()
-	fmt.Println(out, err)
-	cmd = exec.Command("touch", "balls")
+	os.Chdir("/var/lib/gitHook")
+	cmd := exec.Command("touch", "balls")
 
-	out, err = cmd.Output()
+	out, err := cmd.Output()
 	fmt.Println(out, err)
 	
 	_, err = os.Stat("/var/lib/gitHook/webhook-reciever")
@@ -55,20 +52,18 @@ func update() {
 
 		out, err = cmd.Output()
 		fmt.Println(out, err)
-		cmd = exec.Command("cd", "webhook-reciever")
-
-		out, err = cmd.Output()
-		fmt.Println(out, err)
+		os.Chdir("/var/lib/gitHook/webhook-reciever")	
 	} else {
-		cmd = exec.Command("cd", "webhook-reciever")
-		out, err = cmd.Output()
-		fmt.Println(out, err)
+		os.Chdir("/var/lib/gitHook/webhook-reciever")
 		cmd = exec.Command("git", "pull")
 		out, err = cmd.Output()
 		fmt.Println(out, err)
 	}
-
-	cmd = exec.Command("CGO_ENABLED=1", "GOOS=linux", "GOARCH=arm64", "CC=aarch64-linux-gnu-gcc", "go", "build")
+	os.Setenv("CGO_ENABLED", "1")
+	os.Setenv("GOOS", "linux")
+	os.Setenv("GOARCH", "arm64")
+	os.Setenv("CC", "aarch64-linux-gnu-gcc")
+	cmd = exec.Command("go", "build")
 	out, err = cmd.Output()
 	fmt.Println(out, err)
 
