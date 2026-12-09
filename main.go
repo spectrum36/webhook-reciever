@@ -63,6 +63,7 @@ func update() {
 	cmd = exec.Command("mv", "gitHook", "/bin/gitHook")
 	_, err = cmd.Output()
 
+	fmt.Println("finished self update")
 	cmd = exec.Command("systemctl", "restart", "gitHook.service")
 	_, err = cmd.Output()
 }
@@ -130,6 +131,7 @@ func onPush(l string) {
 	}
 
 	client.Close()
+	fmt.Printf("finished: %s\n", l)
 }
 
 func verifySig(s string, h string, b []byte) bool {
@@ -186,8 +188,6 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 
 		w.WriteHeader(http.StatusAccepted)
 
-		fmt.Println("got git push notification")
-		fmt.Println(g)
 		if g.Repo.Name == "spectrum36/nix-server" {
 			fmt.Println("triggered nix update")
 			l := []string{"torment-node", "nix-node"}
