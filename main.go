@@ -42,7 +42,7 @@ func notify(m string) {
 func update() {
 	exec.Command("cd /var/lib/gitHook")
 	
-	_, err := os.Stat("webhook-reciever")
+	_, err := os.Stat("/var/lib/gitHook/webhook-reciever")
 	if errors.Is(err, os.ErrNotExist) {
 		exec.Command("git clone https://github.com/spectrum36/webhook-reciever")
 		exec.Command("cd webhook-reciever")
