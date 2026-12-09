@@ -180,7 +180,8 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 
 		fmt.Println("got git push notification")
 		fmt.Println(g)
-		if g.Repo.Name == "spectrum36/nix-server" {	
+		if g.Repo.Name == "spectrum36/nix-server" {
+			fmt.Println("triggered nix update")
 			l := []string{"torment-node", "nix-node"}
 			for i := range(l) {
 				go onPush(l[i])
