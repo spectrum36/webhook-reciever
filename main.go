@@ -69,7 +69,7 @@ func sudoRun(client *ssh.Client, m string) (string, error){
 
 	err = s.Start(cmd)
 	if err != nil {
-		return "error starting ssh connection", nil
+		return fmt.Sprintf("error starting ssh connection, command: %s", cmd), nil
 	}
 
 	if err := s.Wait(); err != nil {
@@ -99,25 +99,25 @@ func onPush(l string) {
 
 	client, err := ssh.Dial("tcp", l +":22", config)
 	if err != nil {
-		notify("error dialing ssh connection")
+		notify(fmt.Sprintf("error dialing ssh connection to: %s", l))
 		return
 	}
 
 	m, err := sudoRun(client, "git fetch --all")
 	if err != nil || m != "" {
-		notify(m)
+		notify(fmt.Sprintf("%s, on:%s", m, l))
 		return
 	}
 
 	m, err = sudoRun(client, "git reset --hard origin/main")
 	if err != nil || m != "" {
-		notify(m)
+		notify(fmt.Sprintf("%s, on:%s", m, l))
 		return
 	}
 	
 	m ,err = sudoRun(client, "nixos-rebuild switch --flake /etc/nixos#" + l)
 	if err != nil || m != ""{
-		notify(m)
+		notify(fmt.Sprintf("%s, on:%s", m, l))
 		return
 	}
 
@@ -186,6 +186,7 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 				go onPush(l[i])
 			} 
 		} else if g.Repo.Name == "spectrum36/webhook-reciever" {
+			fmt.Printf("triggered self update")
 			update()
 		}
 	} else {
