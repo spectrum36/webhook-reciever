@@ -40,23 +40,45 @@ func notify(m string) {
 }
 
 func update() {
-	exec.Command("cd", "/var/lib/gitHook")
-	exec.Command("touch", "balls")
+	cmd := exec.Command("cd", "/var/lib/gitHook")
+	
+	out, err := cmd.Output()
+	fmt.Println(out, err)
+	cmd = exec.Command("touch", "balls")
+
+	out, err := cmd.Output()
+	fmt.Println(out, err)
 	
 	_, err := os.Stat("/var/lib/gitHook/webhook-reciever")
 	if errors.Is(err, os.ErrNotExist) {
-		exec.Command("git", "clone", "https://github.com/spectrum36/webhook-reciever")
-		exec.Command("cd", "webhook-reciever")
+		cmd = exec.Command("git", "clone", "https://github.com/spectrum36/webhook-reciever")
+
+		out, err := cmd.Output()
+		fmt.Println(out, err)
+		cmd = exec.Command("cd", "webhook-reciever")
+
+		out, err := cmd.Output()
+		fmt.Println(out, err)
 	} else {
-		exec.Command("cd", "webhook-reciever")
-		exec.Command("git", "pull")
+		cmd = exec.Command("cd", "webhook-reciever")
+		out, err := cmd.Output()
+		fmt.Println(out, err)
+		cmd = exec.Command("git", "pull")
+		out, err := cmd.Output()
+		fmt.Println(out, err)
 	}
 
-	exec.Command("CGO_ENABLED=1", "GOOS=linux", "GOARCH=arm64", "CC=aarch64-linux-gnu-gcc", "go", "build")
+	cmd = exec.Command("CGO_ENABLED=1", "GOOS=linux", "GOARCH=arm64", "CC=aarch64-linux-gnu-gcc", "go", "build")
+	out, err := cmd.Output()
+	fmt.Println(out, err)
 
-	exec.Command("mv", "gitHook", "/bin/gitHook")
+	cmd = exec.Command("mv", "gitHook", "/bin/gitHook")
+	out, err := cmd.Output()
+	fmt.Println(out, err)
 
-	exec.Command("systemctl", "restart", "gitHook.service")
+	cmd = exec.Command("systemctl", "restart", "gitHook.service")
+	out, err := cmd.Output()
+	fmt.Println(out, err)
 }
 
 func sudoRun(client *ssh.Client, m string) (string, error){
