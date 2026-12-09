@@ -40,23 +40,23 @@ func notify(m string) {
 }
 
 func update() {
-	exec.Command("cd /var/lib/gitHook")
-	exec.Command("touch balls")
+	exec.Command("cd", "/var/lib/gitHook")
+	exec.Command("touch", "balls")
 	
 	_, err := os.Stat("/var/lib/gitHook/webhook-reciever")
 	if errors.Is(err, os.ErrNotExist) {
-		exec.Command("git clone https://github.com/spectrum36/webhook-reciever")
-		exec.Command("cd webhook-reciever")
+		exec.Command("git", "clone", "https://github.com/spectrum36/webhook-reciever")
+		exec.Command("cd", "webhook-reciever")
 	} else {
-		exec.Command("cd webhook-reciever")
-		exec.Command("git pull")
+		exec.Command("cd", "webhook-reciever")
+		exec.Command("git", "pull")
 	}
 
-	exec.Command("CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc go build")
+	exec.Command("CGO_ENABLED=1", "GOOS=linux", "GOARCH=arm64", "CC=aarch64-linux-gnu-gcc", "go", "build")
 
-	exec.Command("mv gitHook /bin/gitHook")
+	exec.Command("mv", "gitHook", "/bin/gitHook")
 
-	exec.Command("systemctl restart gitHook.service")
+	exec.Command("systemctl", "restart", "gitHook.service")
 }
 
 func sudoRun(client *ssh.Client, m string) (string, error){
