@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -65,27 +64,12 @@ func sudoRun(client *ssh.Client, m string) (string, error){
 		return "error making ssh session", err
 	}
 
-	var stdout, stderr bytes.Buffer
-	s.Stdout = &stdout
-	s.Stderr = &stderr
-
-	stdin, err := s.StdinPipe()
-	if err != nil {
-		return "error making stdin pipe", err
-	}
-
 	cmd := fmt.Sprintf("cd /etc/nixos && sudo -S -p \"\" %s", m)
 
 	err = s.Start(cmd)
 	if err != nil {
 		return "error starting ssh connection", nil
 	}
-
-	_, err = fmt.Fprintln(stdin, string(os.Getenv("SUDO_PASS")))
-	if err != nil {
-		return "error entering sudo password", err
-	}
-	stdin.Close()
 
 	if err := s.Wait(); err != nil {
 		return "error executing command", nil
@@ -212,6 +196,10 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 
 func main() {
 	c := flag.String("config", ".env", "location of evironment file")
+
+	flag.Parse()
+
+	fmt.Println(*c)
 
 	err := godotenv.Load(*c)
 	if err != nil {
