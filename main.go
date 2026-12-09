@@ -103,19 +103,19 @@ func onPush(l string) {
 	}
 
 	m, err := sudoRun(client, "git fetch --all")
-	if err != nil {
+	if err != nil || m != "" {
 		notify(m)
 		return
 	}
 
 	m, err = sudoRun(client, "git reset --hard origin/main")
-	if err != nil {
+	if err != nil || m != "" {
 		notify(m)
 		return
 	}
 	
 	m ,err = sudoRun(client, "nixos-rebuild switch --flake /etc/nixos#" + l)
-	if err != nil {
+	if err != nil || m != ""{
 		notify(m)
 		return
 	}
@@ -198,8 +198,6 @@ func main() {
 	c := flag.String("config", ".env", "location of evironment file")
 
 	flag.Parse()
-
-	fmt.Println(*c)
 
 	err := godotenv.Load(*c)
 	if err != nil {
