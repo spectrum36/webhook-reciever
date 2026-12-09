@@ -46,17 +46,6 @@ func sudoRun(client *ssh.Client, m string) (string, error){
 	s.Stdout = &stdout
 	s.Stderr = &stderr
 
-	/* t := ssh.TerminalModes{
-		ssh.ECHO:          0,
-		ssh.TTY_OP_ISPEED: 14400,
-		ssh.TTY_OP_OSPEED: 14000,
-	}
-
-	if err = s.RequestPty("xterm", 80, 40, t); err != nil {
-		return "error requesting pty", err
-	}
-	*/
-
 	stdin, err := s.StdinPipe()
 	if err != nil {
 		return "error making stdin pipe", err
