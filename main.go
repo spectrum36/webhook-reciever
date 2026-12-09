@@ -195,6 +195,7 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 				go onPush(l[i])
 			} 
 		} else if g.Repo.Name == "spectrum36/webhook-reciever" {
+			w.Write([]byte(`{"status": "accepted"}`))
 			fmt.Println("triggered self update")
 			update()
 		}
