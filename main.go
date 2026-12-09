@@ -41,39 +41,30 @@ func notify(m string) {
 
 func update() {
 	os.Chdir("/var/lib/gitHook")
-	cmd := exec.Command("touch", "balls")
 
-	out, err := cmd.Output()
-	fmt.Println(out, err)
-	
-	_, err = os.Stat("/var/lib/gitHook/webhook-reciever")
+	_, err := os.Stat("/var/lib/gitHook/webhook-reciever")
 	if errors.Is(err, os.ErrNotExist) {
-		cmd = exec.Command("git", "clone", "https://github.com/spectrum36/webhook-reciever")
+		cmd := exec.Command("git", "clone", "https://github.com/spectrum36/webhook-reciever")
 
-		out, err = cmd.Output()
-		fmt.Println(out, err)
+		_, err = cmd.Output()
 		os.Chdir("/var/lib/gitHook/webhook-reciever")	
 	} else {
 		os.Chdir("/var/lib/gitHook/webhook-reciever")
-		cmd = exec.Command("git", "pull")
-		out, err = cmd.Output()
-		fmt.Println(out, err)
+		cmd := exec.Command("git", "pull")
+		_, err = cmd.Output()
 	}
 	os.Setenv("CGO_ENABLED", "1")
 	os.Setenv("GOOS", "linux")
 	os.Setenv("GOARCH", "arm64")
 	os.Setenv("CC", "aarch64-linux-gnu-gcc")
-	cmd = exec.Command("go", "build")
-	out, err = cmd.Output()
-	fmt.Println(out, err)
+	cmd := exec.Command("go", "build")
+	_, err = cmd.Output()
 
 	cmd = exec.Command("mv", "gitHook", "/bin/gitHook")
-	out, err = cmd.Output()
-	fmt.Println(out, err)
+	_, err = cmd.Output()
 
 	cmd = exec.Command("systemctl", "restart", "gitHook.service")
-	out, err = cmd.Output()
-	fmt.Println(out, err)
+	_, err = cmd.Output()
 }
 
 func sudoRun(client *ssh.Client, m string) (string, error){
