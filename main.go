@@ -6,11 +6,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -21,8 +23,8 @@ import (
 
 type Event struct {
 	Ref        string `json:"ref"`
-	Repository struct {
-		FullName string `json:"full_name"`
+	Repo struct {
+		Name string `json:"full_name"`
 	} `json:"repository"`
 	Pusher struct {
 		Name string `json:"name"`
@@ -36,6 +38,25 @@ func notify(m string) {
 
 	req, _ := http.NewRequest(http.MethodPost, "http://torment-node:5030/cicd", strings.NewReader(m))
 	client.Do(req)
+}
+
+func update() {
+	exec.Command("cd /var/lib/gitHook")
+	
+	_, err := os.Stat("webhook-reciever")
+	if errors.Is(err, os.ErrNotExist) {
+		exec.Command("git clone https://github.com/spectrum36/webhook-reciever")
+		exec.Command("cd webhook-reciever")
+	} else {
+		exec.Command("cd webhook-reciever")
+		exec.Command("git pull")
+	}
+
+	exec.Command("CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc go build")
+
+	exec.Command("mv gitHook /bin/gitHook")
+
+	exec.Command("systemctl restart gitHook.service")
 }
 
 func sudoRun(client *ssh.Client, m string) (string, error){
@@ -159,7 +180,7 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var g Event
-	err = json.NewDecoder(r.Body).Decode(&g)
+	err = json.Unmarshal(b, &g)
 
 	e := r.Header.Get("X-GitHub-Event")
 
@@ -170,13 +191,19 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 		fmt.Println("pong")
 	} else if e == "push" {
 
+		w.WriteHeader(http.StatusAccepted)
+
 		fmt.Println("got git push notification")
 		fmt.Println(g)
-		
-		l := []string{"torment-node", "nix-node"}
-		for i := range(l) {
-			go onPush(l[i])
+		if g.Repo.Name == "spectrum36/nix-servers" {	
+			l := []string{"torment-node", "nix-node"}
+			for i := range(l) {
+				go onPush(l[i])
+			} 
+		} else if g.Repo.Name == "spectrum36/webhook-reciever" {
+			update()
 		}
+	
 		w.WriteHeader(http.StatusAccepted)
 	} else {
 		w.WriteHeader(http.StatusOK)
