@@ -73,7 +73,7 @@ func sudoRun(client *ssh.Client, m string) (string, error){
 	}
 
 	if err := s.Wait(); err != nil {
-		return "error executing command", nil
+		return fmt.Sprintf("error executing command: %s", cmd), nil
 	}
 
 	return "", nil
