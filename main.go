@@ -241,6 +241,7 @@ func main() {
 
 	mux.HandleFunc("/", c.hookHandle)
 
+	fmt.Println("started ci/cd server")
 	srv := &http.Server{Handler: mux}
 
 	
