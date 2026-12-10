@@ -36,7 +36,6 @@ type Config struct {
 type Node struct {
 	Ip    string `yaml:"ip"`
 	Flake string `yaml:"flake"`
-	Run chan struct{}
 }
 
 type Event struct {
@@ -98,27 +97,25 @@ func run(c *goph.Client, cmd string) error {
 
 func onPush(ip string, f string, cfg Config, n Node) {	
 	defer cfg.Wg.Done()
-	for range n.Run {
-		c, err := goph.New("spec", ip, goph.WithKeyFile(cfg.PrivKey, ""))
+	c, err := goph.New("spec", ip, goph.WithKeyFile(cfg.PrivKey, ""))
+	if err != nil {
+		notify(fmt.Sprintf("error opening ssh connection on: %s, flake: %s", ip, f), cfg)
+		return
+	}
+
+	defer c.Close()
+
+	cmds := []string{"sudo git -C /etc/nixos fetch --all", "sudo git -C /etc/nixos reset --hard origin/main", fmt.Sprintf("sudo nixos-rebuild switch --flake /etc/nixos#%s", f)}
+
+	for _, cmd := range cmds {
+		err := run(c, cmd)
 		if err != nil {
-			notify(fmt.Sprintf("error opening ssh connection on: %s, flake: %s", ip, f), cfg)
+			notify(fmt.Sprintf("error running command: \"%s\" on: %s", cmd, ip), cfg)
 			return
 		}
-
-		defer c.Close()
-
-		cmds := []string{"sudo git -C /etc/nixos fetch --all", "sudo git -C /etc/nixos reset --hard origin/main", fmt.Sprintf("sudo nixos-rebuild switch --flake /etc/nixos#%s", f)}
-
-		for _, cmd := range cmds {
-			err := run(c, cmd)
-			if err != nil {
-				notify(fmt.Sprintf("error running command: \"%s\" on: %s", cmd, ip), cfg)
-				return
-			}
-		}
-
-		fmt.Printf("finished flake: %s on: %s\n", f, ip)
 	}
+
+	fmt.Printf("finished flake: %s on: %s\n", f, ip)
 }
 
 func verifySig(s string, h string, b []byte) bool {
@@ -177,13 +174,8 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 		if g.Repo.Name == "spectrum36/nix-server" {
 			fmt.Println("triggered nix update")
 			for i := range c.Node {
-				select {
-				case c.Node[i].Run <- struct{}{}:
-					c.Wg.Add(1)
-					go onPush(c.Node[i].Ip, c.Node[i].Flake, c, c.Node[i])
-				default:
-					return
-				}
+				c.Wg.Add(1)
+				go onPush(c.Node[i].Ip, c.Node[i].Flake, c, c.Node[i])
 			}
 		} else if g.Repo.Name == "spectrum36/webhook-reciever" {
 			fmt.Println("triggered self update")
@@ -222,10 +214,6 @@ func main() {
 	err = yaml.Unmarshal(f, &c)
 	if err != nil {
 		panic(err)
-	}
-
-	for i := range c.Node {
-		c.Node[i].Run = make(chan struct{}, 1)
 	}
 
 	c.Wg = &sync.WaitGroup{}
