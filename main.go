@@ -96,9 +96,9 @@ func run(c *goph.Client, cmd string) error {
 	return nil
 }
 
-func onPush(ip string, f string, cfg Config, n Node) {
-	defer cfg.Wg.Done()
-	for range n.Run {	
+func onPush(ip string, f string, cfg Config, n Node) {	
+	for range n.Run {
+		defer cfg.Wg.Done()
 		c, err := goph.New("spec", ip, goph.WithKeyFile(cfg.PrivKey, ""))
 		if err != nil {
 			notify(fmt.Sprintf("error opening ssh connection on: %s, flake: %s", ip, f), cfg)
