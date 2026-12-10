@@ -97,8 +97,8 @@ func run(c *goph.Client, cmd string) error {
 }
 
 func onPush(ip string, f string, cfg Config, n Node) {
-	for range n.Run {
-		defer cfg.Wg.Done()
+	defer cfg.Wg.Done()
+	for range n.Run {	
 		c, err := goph.New("spec", ip, goph.WithKeyFile(cfg.PrivKey, ""))
 		if err != nil {
 			notify(fmt.Sprintf("error opening ssh connection on: %s, flake: %s", ip, f), cfg)
@@ -178,7 +178,7 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 			fmt.Println("triggered nix update")
 			for i := range c.Node {
 				select {
-				case c.Node[i].Run <= struct{}{}:
+				case c.Node[i].Run <- struct{}{}:
 					c.Wg.Add(1)
 					go onPush(c.Node[i].Ip, c.Node[i].Flake, c, c.Node[i])
 				default:
