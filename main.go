@@ -243,6 +243,7 @@ func main() {
 
 	srv := &http.Server{Handler: mux}
 
+	fmt.Println("started ci/cd server")
 	go srv.Serve(s)
 
 	<-ctx.Done()
