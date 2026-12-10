@@ -81,7 +81,7 @@ func update() {
 	cmd = exec.Command("mv", "gitHook", "/bin/gitHook")
 	_, err = cmd.Output()
 
-	fmt.Println("finished self update, restartig service")
+	fmt.Println("finished self update, restarting service")
 	cmd = exec.Command("systemctl", "restart", "gitHook.service", "--no-block")
 	_, err = cmd.Output()
 }
@@ -177,8 +177,6 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 				go onPush(c.Node[i].Ip, c.Node[i].Flake, c)
 			}
 		} else if g.Repo.Name == "spectrum36/webhook-reciever" {
-			rc := http.NewResponseController(w)
-			rc.Flush()
 			fmt.Println("triggered self update")
 			update()
 		}
