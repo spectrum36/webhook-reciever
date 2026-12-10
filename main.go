@@ -25,7 +25,7 @@ import (
 )
 
 type Config struct {
-	Wg *sync.WaitGroup
+	Wg       *sync.WaitGroup
 	AlertUrl string `yaml:"alertUrl"`
 	PrivKey  string `yaml:"privKey"`
 	Hook     string `yaml:"hookKey"`
@@ -137,7 +137,7 @@ func verifySig(s string, h string, b []byte) bool {
 	return hmac.Equal(sigBytes, eMac)
 }
 
-func (c Config) hookHandle (w http.ResponseWriter, r *http.Request) {
+func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -172,8 +172,8 @@ func (c Config) hookHandle (w http.ResponseWriter, r *http.Request) {
 
 		if g.Repo.Name == "spectrum36/nix-server" {
 			fmt.Println("triggered nix update")
-			for i := range(c.Node) {
-				c.Wg.Add(i)
+			for i := range c.Node {
+				c.Wg.Add(1)
 				go onPush(c.Node[i].Ip, c.Node[i].Flake, c)
 			}
 		} else if g.Repo.Name == "spectrum36/webhook-reciever" {
@@ -221,18 +221,18 @@ func main() {
 
 	if s == nil {
 		s, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", c.Port))
-		fmt.Println("on fallback")
+		notify("ci/cd program on fallback", c)
 	}
 
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/", c.hookHandle)
 
-	srv := &http.Server{ Handler: mux }
+	srv := &http.Server{Handler: mux}
 
 	go srv.Serve(s)
 
-	<- ctx.Done()
+	<-ctx.Done()
 
 	srv.Shutdown(context.Background())
 
