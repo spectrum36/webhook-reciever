@@ -181,12 +181,11 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 		if g.Repo.Name == "spectrum36/nix-server" {
 			fmt.Println("triggered nix update")
 			for i := range c.Node {
+				c.Wg.Add(1)
 				select {
-				case c.Node[i].Run <- struct{}{}:
-					c.Wg.Add(1)
-					//go nixWorker(c.Node[i], c)
+				case c.Node[i].Run <- struct{}{}:	
 				default:
-					return
+					c.Wg.Done()
 				}
 			}
 		} else if g.Repo.Name == "spectrum36/webhook-reciever" {
