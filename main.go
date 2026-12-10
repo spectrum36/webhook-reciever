@@ -36,6 +36,7 @@ type Config struct {
 type Node struct {
 	Ip    string `yaml:"ip"`
 	Flake string `yaml:"flake"`
+	Run chan struct{}
 }
 
 type Event struct {
@@ -95,7 +96,7 @@ func run(c *goph.Client, cmd string) error {
 	return nil
 }
 
-func onPush(ip string, f string, cfg Config, n Node) {	
+func onPush(ip string, f string, cfg Config) {	
 	defer cfg.Wg.Done()
 	c, err := goph.New("spec", ip, goph.WithKeyFile(cfg.PrivKey, ""))
 	if err != nil {
@@ -116,6 +117,12 @@ func onPush(ip string, f string, cfg Config, n Node) {
 	}
 
 	fmt.Printf("finished flake: %s on: %s\n", f, ip)
+}
+
+func nixWorker(n Node, c Config) {
+	for range n.Run {
+		onPush(n.Ip, n.Flake, c)
+	}
 }
 
 func verifySig(s string, h string, b []byte) bool {
@@ -174,8 +181,13 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 		if g.Repo.Name == "spectrum36/nix-server" {
 			fmt.Println("triggered nix update")
 			for i := range c.Node {
-				c.Wg.Add(1)
-				go onPush(c.Node[i].Ip, c.Node[i].Flake, c, c.Node[i])
+				select {
+				case c.Node[i].Run <- struct{}{}:
+					c.Wg.Add(1)
+					go nixWorker(c.Node[i], c)
+				default:
+					return
+				}
 			}
 		} else if g.Repo.Name == "spectrum36/webhook-reciever" {
 			fmt.Println("triggered self update")
@@ -217,6 +229,11 @@ func main() {
 	}
 
 	c.Wg = &sync.WaitGroup{}
+
+	for i := range c.Node {
+		c.Node[i].Run = make(chan struct{}, 1)
+		go nixWorker(c.Node[i], c)
+	}
 
 	s, err := getSocket()
 
