@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -8,20 +9,37 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
-	"github.com/joho/godotenv"
-	"golang.org/x/crypto/ssh"
+	yaml "github.com/goccy/go-yaml"
+	goph "github.com/melbahja/goph/v2"
 	flag "github.com/spf13/pflag"
 )
 
+type Config struct {
+	Wg *sync.WaitGroup
+	AlertUrl string `yaml:"alertUrl"`
+	PrivKey  string `yaml:"privKey"`
+	Hook     string `yaml:"hookKey"`
+	Port     int    `yaml:"port"`
+	Node     []Node `yaml:"nodes"`
+}
+
+type Node struct {
+	Ip    string `yaml:"ip"`
+	Flake string `yaml:"flake"`
+}
+
 type Event struct {
-	Ref        string `json:"ref"`
+	Ref  string `json:"ref"`
 	Repo struct {
 		Name string `json:"full_name"`
 	} `json:"repository"`
@@ -30,12 +48,12 @@ type Event struct {
 	} `json:"pusher"`
 }
 
-func notify(m string) {
+func notify(m string, c Config) {
 	client := http.Client{
 		Timeout: 10 * time.Second,
 	}
 
-	req, _ := http.NewRequest(http.MethodPost, "http://torment-node:5030/cicd", strings.NewReader(m))
+	req, _ := http.NewRequest(http.MethodPost, c.AlertUrl, strings.NewReader(m))
 	client.Do(req)
 }
 
@@ -47,7 +65,7 @@ func update() {
 		cmd := exec.Command("git", "clone", "https://github.com/spectrum36/webhook-reciever")
 
 		_, err = cmd.Output()
-		os.Chdir("/var/lib/gitHook/webhook-reciever")	
+		os.Chdir("/var/lib/gitHook/webhook-reciever")
 	} else {
 		os.Chdir("/var/lib/gitHook/webhook-reciever")
 		cmd := exec.Command("git", "pull")
@@ -63,75 +81,41 @@ func update() {
 	cmd = exec.Command("mv", "gitHook", "/bin/gitHook")
 	_, err = cmd.Output()
 
-	fmt.Println("finished self update")
-	cmd = exec.Command("systemctl", "restart", "gitHook.service")
+	fmt.Println("finished self update, restartig service")
+	cmd = exec.Command("systemctl", "restart", "gitHook.service", "--no-block")
 	_, err = cmd.Output()
 }
 
-func sudoRun(client *ssh.Client, m string) (string, error){
-	s, err := client.NewSession()
+func run(c *goph.Client, cmd string) error {
+	_, err := c.Run(cmd)
 	if err != nil {
-		return "error making ssh session", err
+		return err
 	}
 
-	cmd := fmt.Sprintf("cd /etc/nixos && sudo -S -p \"\" %s", m)
-
-	err = s.Start(cmd)
-	if err != nil {
-		return fmt.Sprintf("error starting ssh connection, command: %s", cmd), nil
-	}
-
-	if err := s.Wait(); err != nil {
-		return fmt.Sprintf("error executing command: %s", cmd), nil
-	}
-
-	return "", nil
+	return nil
 }
 
-func onPush(l string) {
-	f := os.Getenv("PRIV_KEY")
-
-	key, _ := os.ReadFile(f)
-
-	signer, err := ssh.ParsePrivateKey(key)
-
+func onPush(ip string, f string, cfg Config) {
+	defer cfg.Wg.Done()
+	c, err := goph.New("spec", ip, goph.WithKeyFile(cfg.PrivKey, ""))
 	if err != nil {
-		notify("error parsing ssh private key")
+		notify(fmt.Sprintf("error opening ssh connection on: %s, flake: %s", ip, f), cfg)
 		return
 	}
 
-	config := &ssh.ClientConfig{
-		User:            "spec",
-		Auth:            []ssh.AuthMethod{ssh.PublicKeys(signer)},
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+	defer c.Close()
+
+	cmds := []string{"sudo git -C /etc/nixos fetch --all", "sudo git -C /etc/nixos reset --hard origin/main", fmt.Sprintf("sudo nixos-rebuild switch --flake /etc/nixos#%s", f)}
+
+	for _, cmd := range cmds {
+		err := run(c, cmd)
+		if err != nil {
+			notify(fmt.Sprintf("error running command: \"%s\" on: %s", cmd, ip), cfg)
+			return
+		}
 	}
 
-	client, err := ssh.Dial("tcp", l +":22", config)
-	if err != nil {
-		notify(fmt.Sprintf("error dialing ssh connection to: %s", l))
-		return
-	}
-
-	m, err := sudoRun(client, "git fetch --all")
-	if err != nil || m != "" {
-		notify(fmt.Sprintf("%s, on:%s", m, l))
-		return
-	}
-
-	m, err = sudoRun(client, "git reset --hard origin/main")
-	if err != nil || m != "" {
-		notify(fmt.Sprintf("%s, on:%s", m, l))
-		return
-	}
-	
-	m ,err = sudoRun(client, "nixos-rebuild switch --flake /etc/nixos#" + l)
-	if err != nil || m != ""{
-		notify(fmt.Sprintf("%s, on:%s", m, l))
-		return
-	}
-
-	client.Close()
-	fmt.Printf("finished: %s\n", l)
+	fmt.Printf("finished flake: %s on: %s\n", f, ip)
 }
 
 func verifySig(s string, h string, b []byte) bool {
@@ -153,13 +137,11 @@ func verifySig(s string, h string, b []byte) bool {
 	return hmac.Equal(sigBytes, eMac)
 }
 
-func hookHandle(w http.ResponseWriter, r *http.Request) {
+func (c Config) hookHandle (w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-
-	s := os.Getenv("HOOK_KEY")
 
 	b, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -168,7 +150,7 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 	}
 	defer r.Body.Close()
 
-	if !verifySig(s, r.Header.Get("X-Hub-Signature-256"), b) {
+	if !verifySig(c.Hook, r.Header.Get("X-Hub-Signature-256"), b) {
 		http.Error(w, "*LOUD INCORRECT BUZZER*", http.StatusUnauthorized)
 		fmt.Println("failed key check")
 		return
@@ -190,10 +172,10 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 
 		if g.Repo.Name == "spectrum36/nix-server" {
 			fmt.Println("triggered nix update")
-			l := []string{"torment-node", "nix-node"}
-			for i := range(l) {
-				go onPush(l[i])
-			} 
+			for i := range(c.Node) {
+				c.Wg.Add(i)
+				go onPush(c.Node[i].Ip, c.Node[i].Flake, c)
+			}
 		} else if g.Repo.Name == "spectrum36/webhook-reciever" {
 			rc := http.NewResponseController(w)
 			rc.Flush()
@@ -205,17 +187,54 @@ func hookHandle(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func getSocket() (net.Listener, error) {
+	if os.Getenv("LISTEN_PID") != fmt.Sprintf("%d", os.Getpid()) {
+		return nil, nil
+	}
+
+	f := os.NewFile(3, "systemd-socket")
+
+	return net.FileListener(f)
+}
+
 func main() {
-	c := flag.String("config", ".env", "location of evironment file")
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+
+	l := flag.String("config", "config.yaml", "location of evironment file")
 
 	flag.Parse()
 
-	err := godotenv.Load(*c)
+	var c Config
+	f, err := os.ReadFile(*l)
+	if err != nil {
+		panic(err)
+	}
+	err = yaml.Unmarshal(f, &c)
 	if err != nil {
 		panic(err)
 	}
 
-	http.HandleFunc("/", hookHandle)
+	c.Wg = &sync.WaitGroup{}
 
-	log.Fatal(http.ListenAndServe(":"+string(os.Getenv("PORT")), nil))
+	s, err := getSocket()
+
+	if s == nil {
+		s, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", c.Port))
+		fmt.Println("on fallback")
+	}
+
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("/", c.hookHandle)
+
+	srv := &http.Server{ Handler: mux }
+
+	go srv.Serve(s)
+
+	<- ctx.Done()
+
+	srv.Shutdown(context.Background())
+
+	c.Wg.Wait()
 }
