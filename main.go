@@ -184,7 +184,7 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 				select {
 				case c.Node[i].Run <- struct{}{}:
 					c.Wg.Add(1)
-					go nixWorker(c.Node[i], c)
+					//go nixWorker(c.Node[i], c)
 				default:
 					return
 				}
