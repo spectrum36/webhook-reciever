@@ -263,11 +263,10 @@ func main() {
 		go nixWorker(c.Node[i], c)
 	}
 
-	s, err := u.Listener("tcp", fmt.Sprintf("localhost:%d", c.Port))
+	s, err := u.Listen("tcp", fmt.Sprintf("localhost:%d", c.Port))
 	if err != nil {
 		panic(err)
 	}
-
 	defer s.Close()
 
 	mux := http.NewServeMux()
