@@ -287,4 +287,6 @@ func main() {
 	srv.Shutdown(context.Background())
 
 	c.Wg.Wait()
+
+	fmt.Println("gracefully shut down ci/cd server")
 }
