@@ -136,7 +136,8 @@ func gasTrackUpdate(c Config) {
 		cmd.Dir = "/var/lib/gitHook/nix-server"
 		_, err = cmd.Output()
 	}
-	cmd := exec.Command("nix", "flake", "update", "gasTrack", "--flake /var/lib/gitHook/nix-server")
+	cmd := exec.Command("nix", "flake", "update", "gasTrack")
+	cmd.Dir = "/var/lib/gitHook/nix-server"
 	_, err = cmd.Output()
 
 	cmd = exec.Command("git", "add", ".")
