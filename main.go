@@ -97,8 +97,6 @@ func nixWorker(n Node, c Config) {
 }
 
 func update() {
-	os.Chdir("/var/lib/gitHook")
-
 	_, err := os.Stat("/var/lib/gitHook/webhook-reciever")
 	if errors.Is(err, os.ErrNotExist) {
 		cmd := exec.Command("git", "clone", "https://github.com/spectrum36/webhook-reciever")
@@ -128,7 +126,27 @@ func update() {
 
 func gasTrackUpdate(c Config) {
 	defer c.Wg.Done()
-	
+	_, err := os.Stat("/var/lib/gitHook/monorepo")
+	if errors.Is(err, os.ErrNotExist) {
+		cmd := exec.Command("git", "clone", "https://github.com/spectrum36/nix-server")
+		cmd.Dir = "/var/lib/gitHook"
+		_, err = cmd.Output()
+	} else {
+		cmd := exec.Command("git", "pull")
+		cmd.Dir = "/var/lib/gitHook/nix-server"
+		_, err = cmd.Output()
+	}
+	cmd := exec.Command("nix", "flake", "update", "gasTrack", "--flake /var/lib/gitHook/nix-server")
+	_, err = cmd.Output()
+
+	cmd = exec.Command("git", "add", ".")
+	cmd.Dir = "/var/lib/gitHook/nix-server"
+
+	cmd = exec.Command("git", "commit", "-m", "\"automated gasTrack update\"")
+	cmd.Dir = "/var/lib/gitHook/nix-server"
+
+	cmd = exec.Command("git", "push", "-u", "origin", "main")
+	cmd.Dir = "/var/lib/gitHook/nix-server"
 }
 
 func verifySig(s string, h string, b []byte) bool {
