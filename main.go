@@ -58,35 +58,6 @@ func notify(m string, c Config) {
 	client.Do(req)
 }
 
-func update() {
-	os.Chdir("/var/lib/gitHook")
-
-	_, err := os.Stat("/var/lib/gitHook/webhook-reciever")
-	if errors.Is(err, os.ErrNotExist) {
-		cmd := exec.Command("git", "clone", "https://github.com/spectrum36/webhook-reciever")
-
-		_, err = cmd.Output()
-		os.Chdir("/var/lib/gitHook/webhook-reciever")
-	} else {
-		os.Chdir("/var/lib/gitHook/webhook-reciever")
-		cmd := exec.Command("git", "pull")
-		_, err = cmd.Output()
-	}
-	os.Setenv("CGO_ENABLED", "1")
-	os.Setenv("GOOS", "linux")
-	os.Setenv("GOARCH", "arm64")
-	os.Setenv("CC", "aarch64-linux-gnu-gcc")
-	cmd := exec.Command("go", "build")
-	_, err = cmd.Output()
-
-	cmd = exec.Command("mv", "gitHook", "/bin/gitHook")
-	_, err = cmd.Output()
-
-	fmt.Println("finished self update, restarting service")
-	cmd = exec.Command("systemctl", "restart", "gitHook.service", "--no-block")
-	_, err = cmd.Output()
-}
-
 func run(c *goph.Client, cmd string) error {
 	_, err := c.Run(cmd)
 	if err != nil {
@@ -123,6 +94,41 @@ func nixWorker(n Node, c Config) {
 	for range n.Run {
 		onPush(n.Ip, n.Flake, c)
 	}
+}
+
+func update() {
+	os.Chdir("/var/lib/gitHook")
+
+	_, err := os.Stat("/var/lib/gitHook/webhook-reciever")
+	if errors.Is(err, os.ErrNotExist) {
+		cmd := exec.Command("git", "clone", "https://github.com/spectrum36/webhook-reciever")
+		cmd.Dir = "/var/lib/gitHook"
+		_, err = cmd.Output()
+	} else {
+		cmd := exec.Command("git", "pull")
+		cmd.Dir = "/var/lib/gitHook/webhook-reciever"
+		_, err = cmd.Output()
+	}
+	os.Setenv("CGO_ENABLED", "1")
+	os.Setenv("GOOS", "linux")
+	os.Setenv("GOARCH", "arm64")
+	os.Setenv("CC", "aarch64-linux-gnu-gcc")
+	cmd := exec.Command("go", "build")
+	cmd.Dir = "/var/lib/gitHook/webhook-reciever"
+	_, err = cmd.Output()
+
+	cmd = exec.Command("mv", "gitHook", "/bin/gitHook")
+	cmd.Dir = "/var/lib/gitHook/webhook-reciever"
+	_, err = cmd.Output()
+
+	fmt.Println("finished self update, restarting service")
+	cmd = exec.Command("systemctl", "restart", "gitHook.service", "--no-block")
+	_, err = cmd.Output()
+}
+
+func gasTrackUpdate(c Config) {
+	defer c.Wg.Done()
+	
 }
 
 func verifySig(s string, h string, b []byte) bool {
@@ -192,7 +198,9 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 			fmt.Println("triggered self update")
 			update()
 		} else if g.Repo.Name == "spectrum36/gas-track-job-go" {
-			return
+			fmt.Println("triggered update of gas tracking script")
+			c.Wg.Add(1)
+			gasTrackUpdate(c)
 		}
 	} else {
 		w.WriteHeader(http.StatusOK)
