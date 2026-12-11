@@ -18,10 +18,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/cloudflare/tableflip"
 	yaml "github.com/goccy/go-yaml"
 	goph "github.com/melbahja/goph/v2"
 	flag "github.com/spf13/pflag"
-	"github.com/cloudflare/tableflip"
 )
 
 type Config struct {
@@ -36,7 +36,7 @@ type Config struct {
 type Node struct {
 	Ip    string `yaml:"ip"`
 	Flake string `yaml:"flake"`
-	Run chan struct{}
+	Run   chan struct{}
 }
 
 type Event struct {
@@ -67,7 +67,7 @@ func run(c *goph.Client, cmd string) error {
 	return nil
 }
 
-func onPush(ip string, f string, cfg Config) {	
+func onPush(ip string, f string, cfg Config) {
 	defer cfg.Wg.Done()
 	c, err := goph.New("spec", ip, goph.WithKeyFile(cfg.PrivKey, ""))
 	if err != nil {
@@ -191,7 +191,7 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 	err = json.Unmarshal(b, &g)
 
 	e := r.Header.Get("X-GitHub-Event")
-	
+
 	if e == "ping" {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("pong"))
@@ -207,7 +207,7 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 			for i := range c.Node {
 				c.Wg.Add(1)
 				select {
-				case c.Node[i].Run <- struct{}{}:	
+				case c.Node[i].Run <- struct{}{}:
 				default:
 					c.Wg.Done()
 				}
@@ -261,6 +261,7 @@ func main() {
 	}
 
 	s, _ := u.Listener("tcp", fmt.Sprintf("localhost:%d", c.Port))
+	defer s.Close()
 
 	mux := http.NewServeMux()
 
@@ -275,7 +276,7 @@ func main() {
 		panic(err)
 	}
 
-	<- u.Exit()
+	<-u.Exit()
 
 	srv.Shutdown(context.Background())
 
