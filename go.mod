@@ -3,6 +3,7 @@ module gitHook
 go 1.27.4
 
 require (
+	github.com/cloudflare/tableflip v1.2.3 // indirect
 	github.com/goccy/go-yaml v1.19.2 // indirect
 	github.com/joho/godotenv v1.5.1 // indirect
 	github.com/kr/fs v0.1.0 // indirect

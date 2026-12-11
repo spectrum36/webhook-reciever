@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -22,6 +21,7 @@ import (
 	yaml "github.com/goccy/go-yaml"
 	goph "github.com/melbahja/goph/v2"
 	flag "github.com/spf13/pflag"
+	"github.com/cloudflare/tableflip"
 )
 
 type Config struct {
@@ -120,7 +120,7 @@ func update() {
 	_, err = cmd.Output()
 
 	fmt.Println("finished self update, restarting service")
-	cmd = exec.Command("systemctl", "restart", "gitHook.service", "--no-block")
+	cmd = exec.Command("systemctl", "reload", "gitHook.service")
 	_, err = cmd.Output()
 }
 
@@ -225,23 +225,23 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func getSocket() (net.Listener, error) {
-	if os.Getenv("LISTEN_PID") != fmt.Sprintf("%d", os.Getpid()) {
-		return nil, nil
-	}
-
-	f := os.NewFile(3, "systemd-socket")
-
-	return net.FileListener(f)
-}
-
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
-	defer stop()
-
 	l := flag.String("config", "config.yaml", "location of evironment file")
 
+	p := flag.String("pid", "gitHook.pid", "location of pid file")
+
 	flag.Parse()
+
+	u, _ := tableflip.New(tableflip.Options{PIDFile: *p})
+	defer u.Stop()
+
+	go func() {
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, syscall.SIGHUP)
+		for range sig {
+			u.Upgrade()
+		}
+	}()
 
 	var c Config
 	f, err := os.ReadFile(*l)
@@ -260,12 +260,7 @@ func main() {
 		go nixWorker(c.Node[i], c)
 	}
 
-	s, err := getSocket()
-
-	if s == nil {
-		s, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", c.Port))
-		notify("ci/cd program on fallback", c)
-	}
+	s, _ := u.Listener("tcp", fmt.Sprintf("localhost:%d", c.Port))
 
 	mux := http.NewServeMux()
 
@@ -274,10 +269,13 @@ func main() {
 	fmt.Println("started ci/cd server")
 	srv := &http.Server{Handler: mux}
 
-	
 	go srv.Serve(s)
 
-	<-ctx.Done()
+	if err := u.Ready(); err != nil {
+		panic(err)
+	}
+
+	<- u.Exit()
 
 	srv.Shutdown(context.Background())
 
