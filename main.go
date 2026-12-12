@@ -142,15 +142,25 @@ func gasTrackUpdate(c Config) {
 
 	cmd = exec.Command("git", "add", ".")
 	cmd.Dir = "/var/lib/gitHook/nix-server"
-	_, err = cmd.Output()
+	err = cmd.Run()
+	if err != nil {
+		fmt.Println(err)
+	}
 
 	cmd = exec.Command("git", "commit", "-m", "automated gasTrack update")
 	cmd.Dir = "/var/lib/gitHook/nix-server"
-	_, err = cmd.Output()
+	err = cmd.Run()
+	if err != nil {
+		fmt.Println(err)
+	}
 
 	cmd = exec.Command("git", "push", "-u", "origin", "main")
 	cmd.Dir = "/var/lib/gitHook/nix-server"
-	_, err = cmd.Output()
+	err = cmd.Run()
+	if err != nil {
+		fmt.Println(err)
+	}
+
 }
 
 func verifySig(s string, h string, b []byte) bool {
