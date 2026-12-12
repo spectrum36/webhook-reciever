@@ -26,11 +26,12 @@ import (
 
 type Config struct {
 	Wg       *sync.WaitGroup
-	AlertUrl string `yaml:"alertUrl"`
-	PrivKey  string `yaml:"privKey"`
-	Hook     string `yaml:"hookKey"`
-	Port     int    `yaml:"port"`
-	Node     []Node `yaml:"nodes"`
+	AlertUrl string            `yaml:"alertUrl"`
+	PrivKey  string            `yaml:"privKey"`
+	Hook     string            `yaml:"hookKey"`
+	Port     int               `yaml:"port"`
+	Node     []Node            `yaml:"nodes"`
+	Flakes   map[string]string `yaml:"flakes"`
 }
 
 type Node struct {
@@ -124,7 +125,7 @@ func update() {
 	_, err = cmd.Output()
 }
 
-func gasTrackUpdate(c Config) {
+func flakeUpdate(f string, c Config) {
 	defer c.Wg.Done()
 	_, err := os.Stat("/var/lib/gitHook/monorepo")
 	if errors.Is(err, os.ErrNotExist) {
@@ -136,7 +137,7 @@ func gasTrackUpdate(c Config) {
 		cmd.Dir = "/var/lib/gitHook/nix-server"
 		_, err = cmd.Output()
 	}
-	cmd := exec.Command("nix", "flake", "update", "gasTrack")
+	cmd := exec.Command("nix", "flake", "update", f)
 	cmd.Dir = "/var/lib/gitHook/nix-server"
 	_, err = cmd.Output()
 
@@ -147,7 +148,7 @@ func gasTrackUpdate(c Config) {
 		fmt.Println(err)
 	}
 
-	cmd = exec.Command("git", "commit", "-m", "automated gasTrack update")
+	cmd = exec.Command("git", "commit", "-m", fmt.Sprintf("automated ci/cd update of flake: %s", f))
 	cmd.Dir = "/var/lib/gitHook/nix-server"
 	err = cmd.Run()
 	if err != nil {
@@ -204,19 +205,19 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 	var g Event
 	err = json.Unmarshal(b, &g)
 
-	e := r.Header.Get("X-GitHub-Event")
-
-	if e == "ping" {
+	switch e := r.Header.Get("X-GitHub-Event"); e {
+	case "ping":
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("pong"))
 
 		fmt.Println("pong")
-	} else if e == "push" {
+	case "push":
 		rc := http.NewResponseController(w)
 		w.WriteHeader(http.StatusAccepted)
 		rc.Flush()
 
-		if g.Repo.Name == "spectrum36/nix-server" {
+		switch r := g.Repo.Name; r {
+		case "spectrum36/nix-server":
 			fmt.Println("triggered nix update")
 			for i := range c.Node {
 				c.Wg.Add(1)
@@ -226,15 +227,16 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 					c.Wg.Done()
 				}
 			}
-		} else if g.Repo.Name == "spectrum36/webhook-reciever" {
+		case "spectrum36/webhook-reciever":
 			fmt.Println("triggered self update")
 			update()
-		} else if g.Repo.Name == "spectrum36/gas-track-job-go" {
-			fmt.Println("triggered update of gas tracking script")
+		default:
+			_, repo, _ := strings.Cut(r, "/")
+			fmt.Printf("triggered flake update for repo: %s", repo)
 			c.Wg.Add(1)
-			go gasTrackUpdate(c)
+			go flakeUpdate(c.Flakes[repo], c)
 		}
-	} else {
+	default:
 		w.WriteHeader(http.StatusOK)
 	}
 }
@@ -286,6 +288,8 @@ func main() {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/", c.hookHandle)
+
+	fmt.Println(c.Flakes)
 
 	fmt.Println("started ci/cd server")
 	srv := &http.Server{Handler: mux}
