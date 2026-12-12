@@ -138,7 +138,9 @@ func gasTrackUpdate(c Config) {
 	}
 	cmd := exec.Command("nix", "flake", "update", "gasTrack")
 	cmd.Dir = "/var/lib/gitHook/nix-server"
-	_, err = cmd.Output()
+	out, err := cmd.Output()
+
+	fmt.Println(out)
 
 	cmd = exec.Command("git", "add", ".")
 	cmd.Dir = "/var/lib/gitHook/nix-server"
@@ -219,7 +221,7 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 		} else if g.Repo.Name == "spectrum36/gas-track-job-go" {
 			fmt.Println("triggered update of gas tracking script")
 			c.Wg.Add(1)
-			gasTrackUpdate(c)
+			go gasTrackUpdate(c)
 		}
 	} else {
 		w.WriteHeader(http.StatusOK)
