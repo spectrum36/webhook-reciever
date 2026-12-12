@@ -232,7 +232,7 @@ func (c Config) hookHandle(w http.ResponseWriter, r *http.Request) {
 			update()
 		default:
 			_, repo, _ := strings.Cut(r, "/")
-			fmt.Printf("triggered flake update for repo: %s", repo)
+			fmt.Printf("triggered flake update for repo: %s\n", repo)
 			c.Wg.Add(1)
 			go flakeUpdate(c.Flakes[repo], c)
 		}
