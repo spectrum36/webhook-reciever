@@ -145,7 +145,7 @@ func gasTrackUpdate(c Config) {
 	cmd = exec.Command("git", "add", ".")
 	cmd.Dir = "/var/lib/gitHook/nix-server"
 
-	cmd = exec.Command("git", "commit", "-m", "\"automated gasTrack update\"")
+	cmd = exec.Command("git", "commit", "-m", "automated gasTrack update")
 	cmd.Dir = "/var/lib/gitHook/nix-server"
 
 	cmd = exec.Command("git", "push", "-u", "origin", "main")
