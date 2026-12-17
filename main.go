@@ -78,7 +78,7 @@ func onPush(ip string, f string, cfg Config) {
 
 	defer c.Close()
 
-	cmds := []string{"sudo git -C /etc/nixos fetch --all", "sudo git -C /etc/nixos reset --hard origin/main", fmt.Sprintf("sudo nixos-rebuild switch --flake /etc/nixos#%s", f)}
+	cmds := []string{"sudo nix flake update --flake /etc/nixos", "sudo nixos-rebuild switch"}
 
 	for _, cmd := range cmds {
 		err := run(c, cmd)
