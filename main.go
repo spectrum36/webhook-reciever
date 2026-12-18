@@ -78,7 +78,8 @@ func onPush(ip string, f string, cfg Config) {
 
 	defer c.Close()
 
-	cmds := []string{"sudo nix flake update --flake /etc/nixos","sudo git -C /etc/nixos add .", "sudo git -C /etc/nixos commit -m 'automated update'", "sudo nixos-rebuild switch"}
+	cmds := []string{"sudo nix flake update --flake /etc/nixos --option tarball-ttl 0","sudo git -C /etc/nixos add .", "sudo git -C /etc/nixos commit -m 'automated update'", "sudo nixos-rebuild switch"}
+
 
 	for _, cmd := range cmds {
 		err := run(c, cmd)
